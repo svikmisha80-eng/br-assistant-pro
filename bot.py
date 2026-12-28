@@ -163,6 +163,8 @@ async def show_menu(message: Message):
         reply_markup=main_keyboard(),
     )
 
+@dp.message(F.text.regexp(r"^/menuBR(?:@\w+)?(?:\s.*)?$"))
+@dp.message(Command("menubr"))
 @dp.message(Command("menuBR"))
 async def menu_br(message: Message):
     if not await is_subscribed(message.from_user.id):
