@@ -75,11 +75,11 @@ async def get_server_online():
         if len(row) < 3:
             continue
         name = row[0].strip()
-        match = re.search(r"([0-9][0-9\\s\\u00a0]*)\\s*/\\s*([0-9][0-9\\s\\u00a0]*)", " ".join(row[2:]))
+        match = re.search(r"([0-9][0-9\s\u00a0]*)\s*/\s*([0-9][0-9\s\u00a0]*)", " ".join(row[2:]))
         if not match:
             continue
-        current = int(re.sub(r"\\D", "", match.group(1)))
-        capacity = int(re.sub(r"\\D", "", match.group(2)))
+        current = int(re.sub(r"\D", "", match.group(1)))
+        capacity = int(re.sub(r"\D", "", match.group(2)))
         if name and len(name) < 40 and capacity > 0 and name.casefold() not in seen:
             servers.append((name, current, capacity))
             seen.add(name.casefold())
