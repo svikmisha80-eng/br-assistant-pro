@@ -270,7 +270,7 @@ async def ai_answer(message: Message):
     }
     normalized = question.casefold()
     matched = next((word for word in sorted(keyword_map, key=len, reverse=True)
-                   if re.search(r"(?<!\\w)" + re.escape(word) + r"(?!\\w)", normalized)), None)
+                   if re.search(r"(?<!\w)" + re.escape(word) + r"(?!\w)", normalized)), None)
     if message.chat.type in ("group", "supergroup") and not matched:
         return  # Keep the group quiet unless a keyword is present.
     if matched:
