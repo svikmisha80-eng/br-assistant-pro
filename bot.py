@@ -175,7 +175,7 @@ async def menu_br(message: Message):
         return
     await show_menu(message)
 
-@dp.message(CommandStart() & F.chat.type == "private")
+@dp.message(CommandStart(), F.chat.type == "private")
 async def start(message: Message):
     log.info("COMMAND /start received: chat_id=%s chat_type=%s user_id=%s",
              message.chat.id, message.chat.type, message.from_user.id if message.from_user else None)
@@ -187,7 +187,7 @@ async def start(message: Message):
         return
     await show_menu(message)
 
-@dp.message(Command("admin") & F.chat.type == "private")
+@dp.message(Command("admin"), F.chat.type == "private")
 async def admin(message: Message):
     if message.from_user.id != OWNER_ID or OWNER_ID == 0:
         await message.answer("⛔ Нет доступа.")
@@ -196,7 +196,7 @@ async def admin(message: Message):
         f"👑 Панель владельца\n\nID владельца: {OWNER_ID}\nКанал проверки: {CHANNEL}\nПроверка подписки активна."
     )
 
-@dp.message(Command("id") & F.chat.type == "private")
+@dp.message(Command("id"), F.chat.type == "private")
 async def get_id(message: Message):
     await message.answer(f"Твой Telegram ID: {message.from_user.id}")
 
@@ -243,7 +243,7 @@ async def section(callback: CallbackQuery):
     )
 
 
-@dp.message(Command("ping") & F.chat.type == "private")
+@dp.message(Command("ping"), F.chat.type == "private")
 async def ping(message: Message):
     await message.answer("🏓 Бот на связи! Кодовые слова активны.")
 
@@ -359,7 +359,7 @@ async def ai_answer(message: Message):
         log.exception("Ошибка обращения к Groq")
         await status.edit_text("⚠️ Не удалось связаться с ИИ. Подробная причина записана в Railway Logs.")
 
-@dp.message(F.text == "📊 Онлайн серверов" & F.chat.type == "private")
+@dp.message(F.text == "📊 Онлайн серверов", F.chat.type == "private")
 async def online_text_button(message: Message):
     if not await is_subscribed(message.from_user.id):
         await show_gate(message)
