@@ -268,9 +268,16 @@ async def ai_answer(message: Message):
         "аксессуары": "accessories", "скины": "skins", "команды": "commands",
         "помощь": "help", "промо": "promo",
     }
-    normalized = question.casefold()
-    matched = next((word for word in sorted(keyword_map, key=len, reverse=True)
-                   if re.search(r"(?<!\w)" + re.escape(word) + r"(?!\w)", normalized)), None)
+    # Normalize punctuation and whitespace, then match whole words/phrases reliably.
+    normalized = re.sub(r"[^\\w]+", " ", question.casefold()).strip()
+    padded_text = f" {normalized} "
+    matched = next(
+        (word for word in sorted(keyword_map, key=len, reverse=True)
+         if f" {word} " in padded_text),
+        None,
+    )
+    log.info("Keyword scan: chat_id=%s type=%s matched=%r text=%r",
+             message.chat.id, message.chat.type, matched, question[:120])
     if message.chat.type in ("group", "supergroup") and not matched:
         return  # Keep the group quiet unless a keyword is present.
     if matched:
