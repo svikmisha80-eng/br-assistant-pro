@@ -289,6 +289,14 @@ async def ai_answer(message: Message):
         log.exception("Ошибка обращения к Groq")
         await status.edit_text("⚠️ Не удалось связаться с ИИ. Подробная причина записана в Railway Logs.")
 
+@dp.message(F.text == "📊 Онлайн серверов")
+async def online_text_button(message: Message):
+    if not await is_subscribed(message.from_user.id):
+        await show_gate(message)
+        return
+    await send_server_online(message)
+
+
 @dp.callback_query(F.data == "online_all")
 async def online_all(callback: CallbackQuery):
     if not await is_subscribed(callback.from_user.id):
