@@ -163,30 +163,32 @@ async def show_menu(message: Message):
         reply_markup=main_keyboard(),
     )
 
-@dp.message(F.text.startswith("/"))
-async def commands_handler(message: Message):
-    raw = (message.text or "").split()[0].split("@")[0]
-    command = raw[1:].casefold()
-
-    if command in ("start", "menubr", "menu_br"):
-        if not await is_subscribed(message.from_user.id):
-            await show_gate(message)
-            return
-        await show_menu(message)
+@dp.message(Command("menuBR"))
+async def menu_br(message: Message):
+    if not await is_subscribed(message.from_user.id):
+        await show_gate(message)
         return
+    await show_menu(message)
 
-    if command == "admin":
-        if message.from_user.id != OWNER_ID or OWNER_ID == 0:
-            await message.answer("⛔ Нет доступа.")
-            return
-        await message.answer(
-            f"👑 Панель владельца\\n\\nID владельца: {OWNER_ID}\\nКанал проверки: {CHANNEL}\\nПроверка подписки активна."
-        )
+@dp.message(CommandStart())
+async def start(message: Message):
+    if not await is_subscribed(message.from_user.id):
+        await show_gate(message)
         return
+    await show_menu(message)
 
-    if command == "id":
-        await message.answer(f"Твой Telegram ID: {message.from_user.id}")
+@dp.message(Command("admin"))
+async def admin(message: Message):
+    if message.from_user.id != OWNER_ID or OWNER_ID == 0:
+        await message.answer("⛔ Нет доступа.")
         return
+    await message.answer(
+        f"👑 Панель владельца\n\nID владельца: {OWNER_ID}\nКанал проверки: {CHANNEL}\nПроверка подписки активна."
+    )
+
+@dp.message(Command("id"))
+async def get_id(message: Message):
+    await message.answer(f"Твой Telegram ID: {message.from_user.id}")
 
 @dp.callback_query(F.data == "check_sub")
 async def check_sub(callback: CallbackQuery):
@@ -229,6 +231,77 @@ async def section(callback: CallbackQuery):
             [InlineKeyboardButton(text="⬅️ Главное меню", callback_data="home")]
         ]),
     )
+
+
+@dp.message(F.text & ~F.text.startswith("/"))
+async def ai_answer(message: Message):
+    if not await is_subscribed(message.from_user.id):
+        await show_gate(message)
+        return
+    question = (message.text or "").strip()
+    if not question:
+        return
+    if not GROQ_API_KEY:
+        await message.answer("ИИ пока не подключён. Владелец должен добавить GROQ_API_KEY в Railway Variables.")
+        return
+
+    status = await message.answer("🤖 Думаю над ответом...")
+    system_prompt = (
+        "Ты — BR Assistant PRO, дружелюбный помощник по игре Black Russia. "
+        "Отвечай на русском, понятно и по делу. Помогай с механиками игры, "
+        "работой, заработком, транспортом, командами и советами новичкам. "
+        "Строго запрещено придумывать названия городов, работы, квесты, команды, цены, "
+        "игровые механики, онлайн, расписания, обновления и правила. "
+        "Если факт не подтверждён или у тебя нет актуального источника, прямо скажи об этом "
+        "и предложи проверить информацию в игре или на официальном сайте. "
+        "Не выдавай предположения за факты и не ссылайся на несуществующие игровые функции. "
+        "У тебя нет прямого доступа к живому онлайну серверов, аккаунтам или внутриигровому рынку."
+    )
+    url = "https://api.groq.com/openai/v1/chat/completions"
+    try:
+        import aiohttp
+        timeout = aiohttp.ClientTimeout(total=60)
+        async with aiohttp.ClientSession(timeout=timeout) as session:
+            async with session.post(
+                url,
+                headers={
+                    "Authorization": f"Bearer {GROQ_API_KEY}",
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "model": GROQ_MODEL,
+                    "messages": [
+                        {"role": "system", "content": system_prompt},
+                        {"role": "user", "content": question},
+                    ],
+                    "temperature": 0.6,
+                    "max_tokens": 700,
+                },
+            ) as response:
+                data = await response.json(content_type=None)
+                if response.status != 200:
+                    log.error("Groq API error %s: %s", response.status, data)
+                    await status.edit_text(
+                        f"⚠️ Ошибка ИИ: HTTP {response.status}. Проверь ключ Groq и настройки модели."
+                    )
+                    return
+
+        answer = data["choices"][0]["message"]["content"].strip()
+        if not answer:
+            raise ValueError("Groq вернул пустой ответ")
+        if len(answer) > 4000:
+            answer = answer[:4000] + "…"
+        await status.edit_text(answer)
+    except Exception:
+        log.exception("Ошибка обращения к Groq")
+        await status.edit_text("⚠️ Не удалось связаться с ИИ. Подробная причина записана в Railway Logs.")
+
+@dp.message(F.text == "📊 Онлайн серверов")
+async def online_text_button(message: Message):
+    if not await is_subscribed(message.from_user.id):
+        await show_gate(message)
+        return
+    await send_server_online(message)
 
 
 @dp.callback_query(F.data == "online_all")
