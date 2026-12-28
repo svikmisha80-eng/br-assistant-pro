@@ -8,6 +8,7 @@ from aiogram.filters import CommandStart, Command
 from aiogram.exceptions import TelegramBadRequest
 from html.parser import HTMLParser
 import re
+import html
 import aiohttp
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -94,16 +95,16 @@ async def send_server_online(message: Message):
         lines = ["📊 ОНЛАЙН СЕРВЕРОВ BLACK RUSSIA", "",
                  f"Серверов в таблице: {len(servers)}", ""]
         for name, current, capacity in servers[:20]:
-            lines.append(f"• {name}: {current:,} / {capacity:,}".replace(",", " "))
+            lines.append(f"• {html.escape(name)}: {current:,} / {capacity:,}".replace(",", " "))
         if len(servers) > 20:
-            lines.append(f"Показаны первые 20 из {len(servers)} серверов.")
-        lines.extend(["", "Источник: LibertyCity — сторонний мониторинг. Возможна задержка обновления."])
+            lines.append(f"<i>Показаны первые 20 из {len(servers)} серверов • LibertyCity — сторонний мониторинг, возможна задержка.</i>")
+        lines.append("<i>LibertyCity • сторонний мониторинг • возможна задержка обновления</i>")
         keyboard = InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(text="🔄 Обновить онлайн", callback_data="online_refresh")],
             [InlineKeyboardButton(text="🌐 Открыть мониторинг", url="https://libertycity.net/servers/black-russia/")],
             [InlineKeyboardButton(text="⬅️ Главное меню", callback_data="home")],
         ])
-        await message.answer("\\n".join(lines), reply_markup=keyboard)
+        await message.answer("\n".join(lines), reply_markup=keyboard, parse_mode="HTML")
     except Exception:
         log.exception("Не удалось получить онлайн серверов LibertyCity")
         keyboard = InlineKeyboardMarkup(inline_keyboard=[
