@@ -3,7 +3,7 @@ import logging
 import os
 
 from aiogram import Bot, Dispatcher, F
-from aiogram.types import Message, CallbackQuery, InlineKeyboardMarkup, InlineKeyboardButton
+from aiogram.types import Message, CallbackQuery, InlineKeyboardMarkup, InlineKeyboardButton, WebAppInfo
 from aiogram.filters import CommandStart, Command
 from aiogram.exceptions import TelegramBadRequest
 from html.parser import HTMLParser
@@ -129,7 +129,7 @@ async def send_server_online(message: Message):
                              reply_markup=keyboard)
 
 def main_keyboard():
-    rows = []
+    rows = [[InlineKeyboardButton(text="🚀 Открыть мини-приложение", web_app=WebAppInfo(url="https://svikmisha80-eng.github.io/br-assistant-pro/miniapp/"))]]
     for i in range(0, len(SECTIONS), 2):
         row = [InlineKeyboardButton(text=SECTIONS[i][0], callback_data=f"section:{SECTIONS[i][1]}")]
         if i + 1 < len(SECTIONS):
