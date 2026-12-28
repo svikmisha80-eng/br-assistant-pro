@@ -100,6 +100,7 @@ async def send_server_online(message: Message):
             lines.append(f"<i>Показаны первые 20 из {len(servers)} серверов • LibertyCity — сторонний мониторинг, возможна задержка.</i>")
         lines.append("<i>LibertyCity • сторонний мониторинг • возможна задержка обновления</i>")
         keyboard = InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="📋 Показать все серверы", callback_data="online_all")],
             [InlineKeyboardButton(text="🔄 Обновить онлайн", callback_data="online_refresh")],
             [InlineKeyboardButton(text="🌐 Открыть мониторинг", url="https://libertycity.net/servers/black-russia/")],
             [InlineKeyboardButton(text="⬅️ Главное меню", callback_data="home")],
@@ -276,6 +277,44 @@ async def ai_answer(message: Message):
     except Exception:
         log.exception("Ошибка обращения к Groq")
         await status.edit_text("⚠️ Не удалось связаться с ИИ. Подробная причина записана в Railway Logs.")
+
+@dp.callback_query(F.data == "online_all")
+async def online_all(callback: CallbackQuery):
+    if not await is_subscribed(callback.from_user.id):
+        await callback.answer("Сначала подпишись на канал.", show_alert=True)
+        return
+    await callback.answer("Загружаю полный список…")
+    try:
+        servers = await get_server_online()
+        lines = ["📋 ПОЛНЫЙ СПИСОК СЕРВЕРОВ BLACK RUSSIA", "",
+                 f"Всего серверов: {len(servers)}", ""]
+        for index, (name, current, capacity) in enumerate(servers, start=1):
+            lines.append(f"{index}. {html.escape(name)} — {current:,} / {capacity:,}".replace(",", " "))
+        lines.extend(["", "<i>Источник: LibertyCity • сторонний мониторинг • возможна задержка обновления.</i>"])
+        chunks = []
+        current_chunk = ""
+        for line in lines:
+            candidate = current_chunk + ("\n" if current_chunk else "") + line
+            if len(candidate) > 3500:
+                chunks.append(current_chunk)
+                current_chunk = line
+            else:
+                current_chunk = candidate
+        if current_chunk:
+            chunks.append(current_chunk)
+        for index, chunk in enumerate(chunks):
+            if index == len(chunks) - 1:
+                keyboard = InlineKeyboardMarkup(inline_keyboard=[
+                    [InlineKeyboardButton(text="🔄 Обновить онлайн", callback_data="online_refresh")],
+                    [InlineKeyboardButton(text="⬅️ Главное меню", callback_data="home")],
+                ])
+                await callback.message.answer(chunk, reply_markup=keyboard, parse_mode="HTML")
+            else:
+                await callback.message.answer(chunk, parse_mode="HTML")
+    except Exception:
+        log.exception("Не удалось загрузить полный список серверов")
+        await callback.message.answer("⚠️ Не удалось загрузить полный список. Попробуй позже.")
+
 
 @dp.callback_query(F.data == "online_refresh")
 async def online_refresh(callback: CallbackQuery):
