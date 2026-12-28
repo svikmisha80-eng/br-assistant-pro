@@ -101,7 +101,7 @@ async def section(callback: CallbackQuery):
     key = callback.data.split(":", 1)[1]
     title = dict((value, label) for label, value in SECTIONS).get(key, "Раздел")
     await callback.answer()
-    if key in ("networks", "online"):
+    if key == "networks":
         text = (
             "🌐 СЕРВЕРЫ BLACK RUSSIA\n\n"
             "Открыть актуальный выбор серверов можно на официальном сайте игры. "
@@ -112,6 +112,20 @@ async def section(callback: CallbackQuery):
         markup = InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(text="🌐 Официальный сайт Black Russia", url="https://blackrussia.online/")],
             [InlineKeyboardButton(text="📢 Официальный Telegram", url="https://t.me/br_dev")],
+            [InlineKeyboardButton(text="⬅️ Главное меню", callback_data="home")],
+        ])
+        await callback.message.answer(text, reply_markup=markup)
+        return
+    if key == "online":
+        text = (
+            "📊 ОНЛАЙН СЕРВЕРОВ BLACK RUSSIA\n\n"
+            "Для просмотра текущего онлайна открой независимый мониторинг LibertyCity. "
+            "Это сторонний источник, не официальный API Black Russia; данные могут обновляться с задержкой.\n\n"
+            "Официальный сайт игры доступен для дополнительной проверки."
+        )
+        markup = InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="📊 Смотреть онлайн серверов", url="https://libertycity.net/servers/black-russia/")],
+            [InlineKeyboardButton(text="🌐 Официальный сайт Black Russia", url="https://blackrussia.online/")],
             [InlineKeyboardButton(text="⬅️ Главное меню", callback_data="home")],
         ])
         await callback.message.answer(text, reply_markup=markup)
