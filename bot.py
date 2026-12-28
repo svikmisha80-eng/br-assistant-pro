@@ -138,7 +138,7 @@ async def ai_answer(message: Message):
         async with aiohttp.ClientSession(timeout=timeout) as session:
             async with session.post(
                 url,
-                params={"key": GEMINI_API_KEY},
+                headers={"x-goog-api-key": GEMINI_API_KEY},
                 json={"contents": [{"parts": [{"text": prompt}]}],
                       "generationConfig": {"temperature": 0.6, "maxOutputTokens": 700}},
             ) as response:
