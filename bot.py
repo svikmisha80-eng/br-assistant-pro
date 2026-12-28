@@ -295,7 +295,6 @@ async def online_all(callback: CallbackQuery):
             "📋 ПОЛНЫЙ СПИСОК СЕРВЕРОВ BLACK RUSSIA\\n\\n"
             f"Всего серверов: {len(servers)}\\n\\n"
             "<blockquote>" + "\\n".join(entries) + "</blockquote>"
-            "\\n\\n<i>Источник: LibertyCity • сторонний мониторинг • возможна задержка обновления.</i>"
         )
         if len(text) > 4000:
             raise ValueError(f"Список слишком длинный для одного сообщения Telegram: {len(text)} символов")
