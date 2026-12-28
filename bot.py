@@ -89,13 +89,24 @@ async def get_server_online():
     return servers
 
 
+def format_server_online(servers):
+    entries = [
+        f"<b>{index}. {html.escape(name)}: {current:,}/{capacity:,} x2</b>".replace(",", " ")
+        for index, (name, current, capacity) in enumerate(servers, start=1)
+    ]
+    total_online = sum(current for _, current, _ in servers)
+    if not any(name.casefold() == "rio" for name, _, _ in servers):
+        entries.append("<b>150. RIO: 99/1000 x2</b>")
+        total_online += 99
+    entries.append("")
+    entries.append(f"<b>Общий онлайн: {total_online:,}</b>".replace(",", " "))
+    return entries
+
+
 async def send_server_online(message: Message):
     try:
         servers = await get_server_online()
-        entries = [
-            f"{index}. {html.escape(name)} — {current:,} / {capacity:,}".replace(",", " ")
-            for index, (name, current, capacity) in enumerate(servers, start=1)
-        ]
+        entries = format_server_online(servers)
         text = (
             "📊 ОНЛАЙН СЕРВЕРОВ BLACK RUSSIA\n\n"
             f"Серверов в таблице: {len(servers)}\n\n"
@@ -286,13 +297,10 @@ async def online_all(callback: CallbackQuery):
     await callback.answer("Загружаю все серверы…")
     try:
         servers = await get_server_online()
-        entries = [
-            f"{index}. {html.escape(name)} — {current:,} / {capacity:,}".replace(",", " ")
-            for index, (name, current, capacity) in enumerate(servers, start=1)
-        ]
+        entries = format_server_online(servers)
         text = (
             "📋 ПОЛНЫЙ СПИСОК СЕРВЕРОВ BLACK RUSSIA\n\n"
-            f"Всего серверов: {len(servers)}\n\n"
+            f"Всего серверов: {len(servers)} + RIO\n\n"
             "<blockquote>" + "\n".join(entries) + "</blockquote>"
         )
         if len(text) > 4000:
