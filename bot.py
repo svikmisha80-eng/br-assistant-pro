@@ -8,6 +8,7 @@ from aiogram.filters import CommandStart, Command
 from aiogram.exceptions import TelegramBadRequest
 from html.parser import HTMLParser
 import re
+import aiohttp
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("br-assistant")
