@@ -13,8 +13,8 @@ log = logging.getLogger("br-assistant")
 BOT_TOKEN = os.environ["BOT_TOKEN"]
 OWNER_ID = int(os.environ.get("OWNER_ID", "0"))
 CHANNEL = os.getenv("CHANNEL_USERNAME", "@promo_blackru")
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
+GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
 
 
 bot = Bot(token=BOT_TOKEN)
@@ -117,43 +117,57 @@ async def ai_answer(message: Message):
     question = (message.text or "").strip()
     if not question:
         return
-    if not GEMINI_API_KEY:
-        await message.answer("ИИ пока не настроен. Владелец должен добавить GEMINI_API_KEY в Railway Variables.")
+    if not GROQ_API_KEY:
+        await message.answer("ИИ пока не подключён. Владелец должен добавить GROQ_API_KEY в Railway Variables.")
         return
 
     status = await message.answer("🤖 Думаю над ответом...")
-    prompt = (
+    system_prompt = (
         "Ты — BR Assistant PRO, дружелюбный помощник по игре Black Russia. "
         "Отвечай на русском, понятно и по делу. Помогай с механиками игры, "
         "работой, заработком, транспортом, командами и советами новичкам. "
         "Не выдумывай точные цены, онлайн, расписания, обновления или правила, "
         "если не уверен: честно скажи, что данные могут измениться, и предложи проверить их в игре. "
-        "Не утверждай, что имеешь доступ к аккаунту или серверам игрока. "
-        "Вопрос игрока: " + question
+        "Не утверждай, что имеешь доступ к аккаунту или серверам игрока."
     )
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent"
+    url = "https://api.groq.com/openai/v1/chat/completions"
     try:
         import aiohttp
-        timeout = aiohttp.ClientTimeout(total=45)
+        timeout = aiohttp.ClientTimeout(total=60)
         async with aiohttp.ClientSession(timeout=timeout) as session:
             async with session.post(
                 url,
-                headers={"x-goog-api-key": GEMINI_API_KEY},
-                json={"contents": [{"parts": [{"text": prompt}]}],
-                      "generationConfig": {"temperature": 0.6, "maxOutputTokens": 700}},
+                headers={
+                    "Authorization": f"Bearer {GROQ_API_KEY}",
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "model": GROQ_MODEL,
+                    "messages": [
+                        {"role": "system", "content": system_prompt},
+                        {"role": "user", "content": question},
+                    ],
+                    "temperature": 0.6,
+                    "max_tokens": 700,
+                },
             ) as response:
-                data = await response.json()
+                data = await response.json(content_type=None)
                 if response.status != 200:
-                    log.error("Gemini API error %s: %s", response.status, data)
-                    await status.edit_text("Не получилось получить ответ от ИИ. Попробуй немного позже.")
+                    log.error("Groq API error %s: %s", response.status, data)
+                    await status.edit_text(
+                        f"⚠️ Ошибка ИИ: HTTP {response.status}. Проверь ключ Groq и настройки модели."
+                    )
                     return
-        answer = data["candidates"][0]["content"]["parts"][0]["text"].strip()
+
+        answer = data["choices"][0]["message"]["content"].strip()
+        if not answer:
+            raise ValueError("Groq вернул пустой ответ")
         if len(answer) > 4000:
             answer = answer[:4000] + "…"
         await status.edit_text(answer)
     except Exception:
-        log.exception("Ошибка обращения к Gemini")
-        await status.edit_text("Произошла ошибка при обращении к ИИ. Попробуй ещё раз.")
+        log.exception("Ошибка обращения к Groq")
+        await status.edit_text("⚠️ Не удалось связаться с ИИ. Подробная причина записана в Railway Logs.")
 
 @dp.callback_query(F.data == "home")
 async def home(callback: CallbackQuery):
