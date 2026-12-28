@@ -248,7 +248,7 @@ async def ping(message: Message):
     await message.answer("🏓 Бот на связи! Кодовые слова активны.")
 
 
-@dp.message(F.text & ~F.text.startswith("/") & (F.chat.type == "private"))
+@dp.message(F.text & ~F.text.startswith("/"))
 async def ai_answer(message: Message):
     log.info("TEXT message received: chat_id=%s chat_type=%s user_id=%s text=%r",
              message.chat.id, message.chat.type, message.from_user.id if message.from_user else None,
@@ -263,47 +263,6 @@ async def ai_answer(message: Message):
     if not question:
         return
 
-    # In groups, respond only to configured trigger keywords.
-    keyword_map = {
-        "меню": "menu", "онлайн серверов": "online", "онлайн": "online",
-        "сети": "networks", "кейсы": "cases", "black pass": "blackpass",
-        "кубок шторма": "storm", "календарь": "calendar",
-        "сравнение машин": "cars", "машины": "cars", "бизнесы": "businesses",
-        "карта": "businesses", "крафты": "crafts", "крафт": "crafts",
-        "аксессуары": "accessories", "скины": "skins", "команды": "commands",
-        "помощь": "help", "промо": "promo",
-    }
-    # Normalize punctuation and whitespace, then match whole words/phrases reliably.
-    normalized = re.sub(r"[^\w]+", " ", question.casefold()).strip()
-    padded_text = f" {normalized} "
-    matched = next(
-        (word for word in sorted(keyword_map, key=len, reverse=True)
-         if f" {word} " in padded_text),
-        None,
-    )
-    log.info("Keyword scan: chat_id=%s type=%s matched=%r text=%r",
-             message.chat.id, message.chat.type, matched, question[:120])
-    if message.chat.type in ("group", "supergroup") and not matched:
-        return  # Keep the group quiet unless a keyword is present.
-    if matched:
-        action = keyword_map[matched]
-        if not await is_subscribed(message.from_user.id):
-            await show_gate(message)
-            return
-        if action == "menu":
-            await show_menu(message)
-        elif action == "online":
-            await send_server_online(message)
-        elif action == "help":
-            await message.answer("🤖 Кодовые слова: меню, онлайн, сети, кейсы, Black Pass, Кубок Шторма, календарь, машины, бизнесы, крафт, аксессуары, скины, команды, помощь и промо. В группе бот отвечает только на них.")
-        elif action == "promo":
-            await message.answer("🎁 Промокоды быстро устаревают. Бот не публикует непроверенные коды. Проверь новости: https://blackrussia.online/")
-        elif action == "networks":
-            await message.answer("🌐 Серверы Black Russia и новости: https://blackrussia.online/", reply_markup=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="🌐 Официальный сайт", url="https://blackrussia.online/")], [InlineKeyboardButton(text="⬅️ Главное меню", callback_data="home")]]))
-        else:
-            title = dict((value, label) for label, value in SECTIONS).get(action, "Раздел")
-            await message.answer(f"{title}\n\nЭтот раздел пока в разработке. Подключение игровых данных и функций добавим следующим этапом.", reply_markup=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="⬅️ Главное меню", callback_data="home")]]))
-        return
     if not GROQ_API_KEY:
         await message.answer("ИИ пока не подключён. Владелец должен добавить GROQ_API_KEY в Railway Variables.")
         return
