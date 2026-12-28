@@ -1,31 +1,28 @@
-@dp.message(F.text.regexp(r"^/menuBR(?:@\w+)?(?:\s.*)?$"))
-@dp.message(Command("menubr"))
-@dp.message(Command("menuBR"))
-async def menu_br(message: Message):
-    if not await is_subscribed(message.from_user.id):
-        await show_gate(message)
-        return
-    await show_menu(message)
+@dp.message(F.text.startswith("/"))
+async def commands_handler(message: Message):
+    raw = (message.text or "").split()[0].split("@")[0]
+    command = raw[1:].casefold()
 
-@dp.message(CommandStart())
-async def start(message: Message):
-    if not await is_subscribed(message.from_user.id):
-        await show_gate(message)
+    if command in ("start", "menubr", "menu_br"):
+        if not await is_subscribed(message.from_user.id):
+            await show_gate(message)
+            return
+        await show_menu(message)
         return
-    await show_menu(message)
 
-@dp.message(Command("admin"))
-async def admin(message: Message):
-    if message.from_user.id != OWNER_ID or OWNER_ID == 0:
-        await message.answer("⛔ Нет доступа.")
+    if command == "admin":
+        if message.from_user.id != OWNER_ID or OWNER_ID == 0:
+            await message.answer("⛔ Нет доступа.")
+            return
+        await message.answer(
+            f"👑 Панель владельца\\n\\nID владельца: {OWNER_ID}\\nКанал проверки: {CHANNEL}\\nПроверка подписки активна."
+        )
         return
-    await message.answer(
-        f"👑 Панель владельца\n\nID владельца: {OWNER_ID}\nКанал проверки: {CHANNEL}\nПроверка подписки активна."
-    )
 
-@dp.message(Command("id"))
-async def get_id(message: Message):
-    await message.answer(f"Твой Telegram ID: {message.from_user.id}")
+    if command == "id":
+        await message.answer(f"Твой Telegram ID: {message.from_user.id}")
+        return
+
 
 @dp.callback_query(F.data == "check_sub")
 async def check_sub(callback: CallbackQuery):
