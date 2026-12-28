@@ -147,8 +147,8 @@ async def is_subscribed(user_id: int) -> bool:
     try:
         member = await bot.get_chat_member(CHANNEL, user_id)
         return member.status in ("creator", "administrator", "member")
-    except TelegramBadRequest:
-        log.exception("Не удалось проверить подписку. Добавь бота администратором канала.")
+    except Exception:
+        log.exception("Ошибка проверки подписки на канал %s для user_id=%s", CHANNEL, user_id)
         return False
 
 async def show_gate(message: Message):
@@ -165,6 +165,11 @@ async def show_menu(message: Message):
 
 @dp.message(Command("menuBR"))
 async def menu_br(message: Message):
+    log.info("COMMAND /menuBR received: chat_id=%s chat_type=%s user_id=%s text=%r",
+             message.chat.id, message.chat.type, message.from_user.id if message.from_user else None, message.text)
+    if not message.from_user:
+        await message.answer("Не удалось определить пользователя. Напиши команду от своего аккаунта.")
+        return
     if not await is_subscribed(message.from_user.id):
         await show_gate(message)
         return
@@ -172,6 +177,11 @@ async def menu_br(message: Message):
 
 @dp.message(CommandStart())
 async def start(message: Message):
+    log.info("COMMAND /start received: chat_id=%s chat_type=%s user_id=%s",
+             message.chat.id, message.chat.type, message.from_user.id if message.from_user else None)
+    if not message.from_user:
+        await message.answer("Не удалось определить пользователя. Напиши команду от своего аккаунта.")
+        return
     if not await is_subscribed(message.from_user.id):
         await show_gate(message)
         return
@@ -235,6 +245,12 @@ async def section(callback: CallbackQuery):
 
 @dp.message(F.text & ~F.text.startswith("/"))
 async def ai_answer(message: Message):
+    log.info("TEXT message received: chat_id=%s chat_type=%s user_id=%s text=%r",
+             message.chat.id, message.chat.type, message.from_user.id if message.from_user else None,
+             (message.text or "")[:250])
+    if not message.from_user:
+        log.warning("Message has no from_user; ignoring")
+        return
     if not await is_subscribed(message.from_user.id):
         await show_gate(message)
         return
