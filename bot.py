@@ -269,7 +269,7 @@ async def ai_answer(message: Message):
         "помощь": "help", "промо": "promo",
     }
     # Normalize punctuation and whitespace, then match whole words/phrases reliably.
-    normalized = re.sub(r"[^\\w]+", " ", question.casefold()).strip()
+    normalized = re.sub(r"[^\w]+", " ", question.casefold()).strip()
     padded_text = f" {normalized} "
     matched = next(
         (word for word in sorted(keyword_map, key=len, reverse=True)
