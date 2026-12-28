@@ -285,46 +285,31 @@ async def online_all(callback: CallbackQuery):
     if not await is_subscribed(callback.from_user.id):
         await callback.answer("Сначала подпишись на канал.", show_alert=True)
         return
-    await callback.answer("Загружаю полный список…")
+    await callback.answer("Загружаю все серверы…")
     try:
         servers = await get_server_online()
-        lines = ["📋 ПОЛНЫЙ СПИСОК СЕРВЕРОВ BLACK RUSSIA", "",
-                 f"Всего серверов: {len(servers)}", ""]
         entries = [
             f"{index}. {html.escape(name)} — {current:,} / {capacity:,}".replace(",", " ")
             for index, (name, current, capacity) in enumerate(servers, start=1)
         ]
-        chunks = []
-        current_chunk = []
-        current_length = 0
-        for entry in entries:
-            if current_chunk and current_length + len(entry) + 1 > 3000:
-                chunks.append(current_chunk)
-                current_chunk = []
-                current_length = 0
-            current_chunk.append(entry)
-            current_length += len(entry) + 1
-        if current_chunk:
-            chunks.append(current_chunk)
-        for index, chunk in enumerate(chunks):
-            text = "<blockquote>" + "\\n".join(chunk) + "</blockquote>"
-            if index == 0:
-                text = (
-                    "📋 ПОЛНЫЙ СПИСОК СЕРВЕРОВ BLACK RUSSIA\\n\\n"
-                    f"Всего серверов: {len(servers)}\\n\\n" + text
-                )
-            if index == len(chunks) - 1:
-                text += "\\n\\n<i>Источник: LibertyCity • сторонний мониторинг • возможна задержка обновления.</i>"
-                keyboard = InlineKeyboardMarkup(inline_keyboard=[
-                    [InlineKeyboardButton(text="🔄 Обновить онлайн", callback_data="online_refresh")],
-                    [InlineKeyboardButton(text="⬅️ Главное меню", callback_data="home")],
-                ])
-                await callback.message.answer(text, reply_markup=keyboard, parse_mode="HTML")
-            else:
-                await callback.message.answer(text, parse_mode="HTML")
+        text = (
+            "📋 ПОЛНЫЙ СПИСОК СЕРВЕРОВ BLACK RUSSIA\\n\\n"
+            f"Всего серверов: {len(servers)}\\n\\n"
+            "<blockquote>" + "\\n".join(entries) + "</blockquote>"
+            "\\n\\n<i>Источник: LibertyCity • сторонний мониторинг • возможна задержка обновления.</i>"
+        )
+        if len(text) > 4000:
+            raise ValueError(f"Список слишком длинный для одного сообщения Telegram: {len(text)} символов")
+        keyboard = InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="🔄 Обновить онлайн", callback_data="online_refresh")],
+            [InlineKeyboardButton(text="⬅️ Главное меню", callback_data="home")],
+        ])
+        await callback.message.answer(text, reply_markup=keyboard, parse_mode="HTML")
     except Exception:
-        log.exception("Не удалось загрузить полный список серверов")
-        await callback.message.answer("⚠️ Не удалось загрузить полный список. Попробуй позже.")
+        log.exception("Не удалось отправить полный список серверов одним сообщением")
+        await callback.message.answer(
+            "⚠️ Не удалось отправить весь список одним сообщением. Возможно, превышен лимит Telegram. Попробуй позже."
+        )
 
 
 @dp.callback_query(F.data == "online_refresh")
