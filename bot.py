@@ -101,6 +101,21 @@ async def section(callback: CallbackQuery):
     key = callback.data.split(":", 1)[1]
     title = dict((value, label) for label, value in SECTIONS).get(key, "Раздел")
     await callback.answer()
+    if key in ("networks", "online"):
+        text = (
+            "🌐 СЕРВЕРЫ BLACK RUSSIA\n\n"
+            "Открыть актуальный выбор серверов можно на официальном сайте игры. "
+            "Точный онлайн меняется постоянно; бот пока не подключён к официальному API, "
+            "поэтому не будет показывать выдуманные цифры.\n\n"
+            "Нажми кнопку ниже, чтобы перейти к официальным ресурсам."
+        )
+        markup = InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="🌐 Официальный сайт Black Russia", url="https://blackrussia.online/")],
+            [InlineKeyboardButton(text="📢 Официальный Telegram", url="https://t.me/br_dev")],
+            [InlineKeyboardButton(text="⬅️ Главное меню", callback_data="home")],
+        ])
+        await callback.message.answer(text, reply_markup=markup)
+        return
     await callback.message.answer(
         f"{title}\n\nЭтот раздел пока в разработке. Подключение игровых данных и функций добавим следующим этапом.",
         reply_markup=InlineKeyboardMarkup(inline_keyboard=[
@@ -126,9 +141,12 @@ async def ai_answer(message: Message):
         "Ты — BR Assistant PRO, дружелюбный помощник по игре Black Russia. "
         "Отвечай на русском, понятно и по делу. Помогай с механиками игры, "
         "работой, заработком, транспортом, командами и советами новичкам. "
-        "Не выдумывай точные цены, онлайн, расписания, обновления или правила, "
-        "если не уверен: честно скажи, что данные могут измениться, и предложи проверить их в игре. "
-        "Не утверждай, что имеешь доступ к аккаунту или серверам игрока."
+        "Строго запрещено придумывать названия городов, работы, квесты, команды, цены, "
+        "игровые механики, онлайн, расписания, обновления и правила. "
+        "Если факт не подтверждён или у тебя нет актуального источника, прямо скажи об этом "
+        "и предложи проверить информацию в игре или на официальном сайте. "
+        "Не выдавай предположения за факты и не ссылайся на несуществующие игровые функции. "
+        "У тебя нет прямого доступа к живому онлайну серверов, аккаунтам или внутриигровому рынку."
     )
     url = "https://api.groq.com/openai/v1/chat/completions"
     try:
