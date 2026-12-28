@@ -248,45 +248,7 @@ async def ping(message: Message):
     await message.answer("🏓 Бот на связи! Кодовые слова активны.")
 
 
-@dp.message(F.text & ~F.text.startswith("/") & F.chat.type.in_({"group", "supergroup"}))
-async def group_keyword_handler(message: Message):
-    if not message.from_user or not message.text:
-        return
-    question = re.sub(r"[^\w]+", " ", message.text.casefold()).strip()
-    keyword_map = {
-        "меню": "menu", "онлайн серверов": "online", "онлайн": "online",
-        "сети": "networks", "кейсы": "cases", "black pass": "blackpass",
-        "кубок шторма": "storm", "календарь": "calendar",
-        "сравнение машин": "cars", "машины": "cars", "бизнесы": "businesses",
-        "карта": "businesses", "крафты": "crafts", "крафт": "crafts",
-        "аксессуары": "accessories", "скины": "skins", "команды": "commands",
-        "помощь": "help", "промо": "promo",
-    }
-    padded = f" {question} "
-    matched = next((w for w in sorted(keyword_map, key=len, reverse=True) if f" {w} " in padded), None)
-    log.info("GROUP KEYWORD chat=%s matched=%r text=%r", message.chat.id, matched, message.text[:100])
-    if not matched:
-        return
-    if not await is_subscribed(message.from_user.id):
-        await show_gate(message)
-        return
-    action = keyword_map[matched]
-    if action == "menu":
-        await show_menu(message)
-    elif action == "online":
-        await send_server_online(message)
-    elif action == "help":
-        await message.answer("Кодовые слова: меню, онлайн, сети, кейсы, Black Pass, Кубок Шторма, календарь, машины, бизнесы, крафт, аксессуары, скины, команды, помощь, промо.")
-    elif action == "promo":
-        await message.answer("Промокоды быстро устаревают. Проверяй новости на https://blackrussia.online/")
-    elif action == "networks":
-        await message.answer("🌐 Black Russia: https://blackrussia.online/")
-    else:
-        title = dict((value, label) for label, value in SECTIONS).get(action, "Раздел")
-        await message.answer(f"{title}\n\nРаздел пока в разработке.", reply_markup=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="⬅️ Главное меню", callback_data="home")]]))
-
-
-@dp.message(F.text & ~F.text.startswith("/"))
+@dp.message(F.text & ~F.text.startswith("/") & (F.chat.type == "private"))
 async def ai_answer(message: Message):
     log.info("TEXT message received: chat_id=%s chat_type=%s user_id=%s text=%r",
              message.chat.id, message.chat.type, message.from_user.id if message.from_user else None,
