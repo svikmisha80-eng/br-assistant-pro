@@ -92,31 +92,30 @@ async def get_server_online():
 async def send_server_online(message: Message):
     try:
         servers = await get_server_online()
-        lines = ["📊 ОНЛАЙН СЕРВЕРОВ BLACK RUSSIA", "",
-                 f"Серверов в таблице: {len(servers)}", ""]
-        lines.append("<blockquote>")
-        for name, current, capacity in servers[:20]:
-            lines.append(f"• {html.escape(name)}: {current:,} / {capacity:,}".replace(",", " "))
-        lines.append("</blockquote>")
-        if len(servers) > 20:
-            lines.append(f"<i>Показаны первые 20 из {len(servers)} серверов.</i>")
+        entries = [
+            f"{index}. {html.escape(name)} — {current:,} / {capacity:,}".replace(",", " ")
+            for index, (name, current, capacity) in enumerate(servers, start=1)
+        ]
+        text = (
+            "📊 ОНЛАЙН СЕРВЕРОВ BLACK RUSSIA\n\n"
+            f"Серверов в таблице: {len(servers)}\n\n"
+            "<blockquote>" + "\n".join(entries) + "</blockquote>"
+        )
+        if len(text) > 4000:
+            raise ValueError(f"Список слишком длинный для одного сообщения Telegram: {len(text)} символов")
         keyboard = InlineKeyboardMarkup(inline_keyboard=[
-            [InlineKeyboardButton(text="📋 Показать все серверы", callback_data="online_all")],
             [InlineKeyboardButton(text="🔄 Обновить онлайн", callback_data="online_refresh")],
-            [InlineKeyboardButton(text="🌐 Открыть мониторинг", url="https://libertycity.net/servers/black-russia/")],
             [InlineKeyboardButton(text="⬅️ Главное меню", callback_data="home")],
         ])
-        await message.answer("\n".join(lines), reply_markup=keyboard, parse_mode="HTML")
+        await message.answer(text, reply_markup=keyboard, parse_mode="HTML")
     except Exception:
         log.exception("Не удалось получить онлайн серверов LibertyCity")
         keyboard = InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(text="🔄 Попробовать снова", callback_data="online_refresh")],
-            [InlineKeyboardButton(text="🌐 Открыть мониторинг", url="https://libertycity.net/servers/black-russia/")],
             [InlineKeyboardButton(text="⬅️ Главное меню", callback_data="home")],
         ])
-        await message.answer("⚠️ Не удалось получить данные мониторинга. Попробуй позже или открой сайт.",
+        await message.answer("⚠️ Не удалось получить данные мониторинга. Попробуй позже.",
                              reply_markup=keyboard)
-
 
 def main_keyboard():
     rows = []
@@ -292,9 +291,9 @@ async def online_all(callback: CallbackQuery):
             for index, (name, current, capacity) in enumerate(servers, start=1)
         ]
         text = (
-            "📋 ПОЛНЫЙ СПИСОК СЕРВЕРОВ BLACK RUSSIA\\n\\n"
-            f"Всего серверов: {len(servers)}\\n\\n"
-            "<blockquote>" + "\\n".join(entries) + "</blockquote>"
+            "📋 ПОЛНЫЙ СПИСОК СЕРВЕРОВ BLACK RUSSIA\n\n"
+            f"Всего серверов: {len(servers)}\n\n"
+            "<blockquote>" + "\n".join(entries) + "</blockquote>"
         )
         if len(text) > 4000:
             raise ValueError(f"Список слишком длинный для одного сообщения Telegram: {len(text)} символов")
