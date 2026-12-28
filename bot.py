@@ -13,6 +13,9 @@ log = logging.getLogger("br-assistant")
 BOT_TOKEN = os.environ["BOT_TOKEN"]
 OWNER_ID = int(os.environ.get("OWNER_ID", "0"))
 CHANNEL = os.getenv("CHANNEL_USERNAME", "@promo_blackru")
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+
 
 bot = Bot(token=BOT_TOKEN)
 dp = Dispatcher()
@@ -104,6 +107,53 @@ async def section(callback: CallbackQuery):
             [InlineKeyboardButton(text="⬅️ Главное меню", callback_data="home")]
         ]),
     )
+
+
+@dp.message(F.text & ~F.text.startswith("/"))
+async def ai_answer(message: Message):
+    if not await is_subscribed(message.from_user.id):
+        await show_gate(message)
+        return
+    question = (message.text or "").strip()
+    if not question:
+        return
+    if not GEMINI_API_KEY:
+        await message.answer("ИИ пока не настроен. Владелец должен добавить GEMINI_API_KEY в Railway Variables.")
+        return
+
+    status = await message.answer("🤖 Думаю над ответом...")
+    prompt = (
+        "Ты — BR Assistant PRO, дружелюбный помощник по игре Black Russia. "
+        "Отвечай на русском, понятно и по делу. Помогай с механиками игры, "
+        "работой, заработком, транспортом, командами и советами новичкам. "
+        "Не выдумывай точные цены, онлайн, расписания, обновления или правила, "
+        "если не уверен: честно скажи, что данные могут измениться, и предложи проверить их в игре. "
+        "Не утверждай, что имеешь доступ к аккаунту или серверам игрока. "
+        "Вопрос игрока: " + question
+    )
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent"
+    try:
+        import aiohttp
+        timeout = aiohttp.ClientTimeout(total=45)
+        async with aiohttp.ClientSession(timeout=timeout) as session:
+            async with session.post(
+                url,
+                params={"key": GEMINI_API_KEY},
+                json={"contents": [{"parts": [{"text": prompt}]}],
+                      "generationConfig": {"temperature": 0.6, "maxOutputTokens": 700}},
+            ) as response:
+                data = await response.json()
+                if response.status != 200:
+                    log.error("Gemini API error %s: %s", response.status, data)
+                    await status.edit_text("Не получилось получить ответ от ИИ. Попробуй немного позже.")
+                    return
+        answer = data["candidates"][0]["content"]["parts"][0]["text"].strip()
+        if len(answer) > 4000:
+            answer = answer[:4000] + "…"
+        await status.edit_text(answer)
+    except Exception:
+        log.exception("Ошибка обращения к Gemini")
+        await status.edit_text("Произошла ошибка при обращении к ИИ. Попробуй ещё раз.")
 
 @dp.callback_query(F.data == "home")
 async def home(callback: CallbackQuery):
