@@ -6,6 +6,8 @@ from aiogram import Bot, Dispatcher, F
 from aiogram.types import Message, CallbackQuery, InlineKeyboardMarkup, InlineKeyboardButton
 from aiogram.filters import CommandStart, Command
 from aiogram.exceptions import TelegramBadRequest
+from html.parser import HTMLParser
+import re
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("br-assistant")
@@ -28,6 +30,89 @@ SECTIONS = [
     ("🛠 Крафты", "crafts"), ("💎 Аксессуары", "accessories"),
     ("👕 Скины", "skins"), ("📚 Команды", "commands"),
 ]
+
+class ServerTableParser(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.rows = []
+        self.row = None
+        self.cell = None
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "tr":
+            self.row = []
+        elif tag in ("td", "th") and self.row is not None:
+            self.cell = []
+
+    def handle_data(self, data):
+        if self.cell is not None:
+            self.cell.append(data)
+
+    def handle_endtag(self, tag):
+        if tag in ("td", "th") and self.cell is not None:
+            self.row.append(" ".join(" ".join(self.cell).split()))
+            self.cell = None
+        elif tag == "tr" and self.row is not None:
+            if self.row:
+                self.rows.append(self.row)
+            self.row = None
+
+
+async def get_server_online():
+    url = "https://libertycity.net/servers/black-russia/"
+    timeout = aiohttp.ClientTimeout(total=25)
+    headers = {"User-Agent": "Mozilla/5.0 (compatible; BRAssistantPRO/1.0)"}
+    async with aiohttp.ClientSession(timeout=timeout, headers=headers) as session:
+        async with session.get(url) as response:
+            if response.status != 200:
+                raise RuntimeError(f"LibertyCity HTTP {response.status}")
+            source = await response.text()
+    parser = ServerTableParser()
+    parser.feed(source)
+    servers, seen = [], set()
+    for row in parser.rows:
+        if len(row) < 3:
+            continue
+        name = row[0].strip()
+        match = re.search(r"([0-9][0-9\\s\\u00a0]*)\\s*/\\s*([0-9][0-9\\s\\u00a0]*)", " ".join(row[2:]))
+        if not match:
+            continue
+        current = int(re.sub(r"\\D", "", match.group(1)))
+        capacity = int(re.sub(r"\\D", "", match.group(2)))
+        if name and len(name) < 40 and capacity > 0 and name.casefold() not in seen:
+            servers.append((name, current, capacity))
+            seen.add(name.casefold())
+    if not servers:
+        raise RuntimeError("Не удалось распознать таблицу серверов")
+    return servers
+
+
+async def send_server_online(message: Message):
+    try:
+        servers = await get_server_online()
+        lines = ["📊 ОНЛАЙН СЕРВЕРОВ BLACK RUSSIA", "",
+                 f"Серверов в таблице: {len(servers)}", ""]
+        for name, current, capacity in servers[:20]:
+            lines.append(f"• {name}: {current:,} / {capacity:,}".replace(",", " "))
+        if len(servers) > 20:
+            lines.append(f"Показаны первые 20 из {len(servers)} серверов.")
+        lines.extend(["", "Источник: LibertyCity — сторонний мониторинг. Возможна задержка обновления."])
+        keyboard = InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="🔄 Обновить онлайн", callback_data="online_refresh")],
+            [InlineKeyboardButton(text="🌐 Открыть мониторинг", url="https://libertycity.net/servers/black-russia/")],
+            [InlineKeyboardButton(text="⬅️ Главное меню", callback_data="home")],
+        ])
+        await message.answer("\\n".join(lines), reply_markup=keyboard)
+    except Exception:
+        log.exception("Не удалось получить онлайн серверов LibertyCity")
+        keyboard = InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="🔄 Попробовать снова", callback_data="online_refresh")],
+            [InlineKeyboardButton(text="🌐 Открыть мониторинг", url="https://libertycity.net/servers/black-russia/")],
+            [InlineKeyboardButton(text="⬅️ Главное меню", callback_data="home")],
+        ])
+        await message.answer("⚠️ Не удалось получить данные мониторинга. Попробуй позже или открой сайт.",
+                             reply_markup=keyboard)
+
 
 def main_keyboard():
     rows = []
@@ -117,18 +202,7 @@ async def section(callback: CallbackQuery):
         await callback.message.answer(text, reply_markup=markup)
         return
     if key == "online":
-        text = (
-            "📊 ОНЛАЙН СЕРВЕРОВ BLACK RUSSIA\n\n"
-            "Для просмотра текущего онлайна открой независимый мониторинг LibertyCity. "
-            "Это сторонний источник, не официальный API Black Russia; данные могут обновляться с задержкой.\n\n"
-            "Официальный сайт игры доступен для дополнительной проверки."
-        )
-        markup = InlineKeyboardMarkup(inline_keyboard=[
-            [InlineKeyboardButton(text="📊 Смотреть онлайн серверов", url="https://libertycity.net/servers/black-russia/")],
-            [InlineKeyboardButton(text="🌐 Официальный сайт Black Russia", url="https://blackrussia.online/")],
-            [InlineKeyboardButton(text="⬅️ Главное меню", callback_data="home")],
-        ])
-        await callback.message.answer(text, reply_markup=markup)
+        await send_server_online(callback.message)
         return
     await callback.message.answer(
         f"{title}\n\nЭтот раздел пока в разработке. Подключение игровых данных и функций добавим следующим этапом.",
@@ -200,6 +274,15 @@ async def ai_answer(message: Message):
     except Exception:
         log.exception("Ошибка обращения к Groq")
         await status.edit_text("⚠️ Не удалось связаться с ИИ. Подробная причина записана в Railway Logs.")
+
+@dp.callback_query(F.data == "online_refresh")
+async def online_refresh(callback: CallbackQuery):
+    if not await is_subscribed(callback.from_user.id):
+        await callback.answer("Сначала подпишись на канал.", show_alert=True)
+        return
+    await callback.answer("Обновляю данные…")
+    await send_server_online(callback.message)
+
 
 @dp.callback_query(F.data == "home")
 async def home(callback: CallbackQuery):
