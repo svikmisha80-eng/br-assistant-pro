@@ -3,7 +3,7 @@ import logging
 import os
 
 from aiogram import Bot, Dispatcher, F
-from aiogram.types import Message, CallbackQuery, InlineKeyboardMarkup, InlineKeyboardButton, BotCommand, MenuButtonCommands
+from aiogram.types import Message, CallbackQuery, InlineKeyboardMarkup, InlineKeyboardButton
 from aiogram.filters import CommandStart, Command
 from aiogram.exceptions import TelegramBadRequest
 from html.parser import HTMLParser
@@ -351,12 +351,6 @@ async def home(callback: CallbackQuery):
     await callback.message.answer("Главное меню:", reply_markup=main_keyboard())
 
 async def main():
-    await bot.set_my_commands([
-        BotCommand(command="menuBR", description="Открыть главное меню BR Assistant PRO"),
-        BotCommand(command="start", description="Запустить бота"),
-        BotCommand(command="online", description="Онлайн серверов Black Russia"),
-    ])
-    await bot.set_chat_menu_button(menu_button=MenuButtonCommands(text="Команды"))
     await bot.delete_webhook(drop_pending_updates=True)
     log.info("BR Assistant PRO запущен через Telegram polling")
     try:
