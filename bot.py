@@ -99,8 +99,7 @@ async def send_server_online(message: Message):
             lines.append(f"• {html.escape(name)}: {current:,} / {capacity:,}".replace(",", " "))
         lines.append("</blockquote>")
         if len(servers) > 20:
-            lines.append(f"<i>Показаны первые 20 из {len(servers)} серверов • LibertyCity — сторонний мониторинг, возможна задержка.</i>")
-        lines.append("<i>LibertyCity • сторонний мониторинг • возможна задержка обновления</i>")
+            lines.append(f"<i>Показаны первые 20 из {len(servers)} серверов.</i>")
         keyboard = InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(text="📋 Показать все серверы", callback_data="online_all")],
             [InlineKeyboardButton(text="🔄 Обновить онлайн", callback_data="online_refresh")],
